@@ -1,5 +1,4 @@
-import React from "react";
-import { useTheme } from "./theme.context";
+import { useTheme } from "./themeContext";
 import "./theme.scss";
 
 const ThemeToggle = ({ compact = false }) => {

@@ -1,7 +1,6 @@
 import { useAuth } from "../hooks/useAuth";
 import { Navigate } from "react-router";
 import Navbar from "../pages/Navbar";
-import React from "react";
 
 const Protected = ({ children }) => {
     const { loading, user } = useAuth();

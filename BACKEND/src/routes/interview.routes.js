@@ -1,7 +1,7 @@
 const express = require("express");
 
 const { authUser } = require("../middlewares/auth.middleware");
-const { upload } = require("../middlewares/file.middleware");
+const { upload, handleMulterError } = require("../middlewares/file.middleware");
 
 const interviewController = require("../controllers/interview.controller");
 
@@ -12,6 +12,7 @@ interviewRouter.post(
     "/",
     authUser,
     upload.single("resume"),
+    handleMulterError,
     interviewController.generateInterViewReportController
 );
 

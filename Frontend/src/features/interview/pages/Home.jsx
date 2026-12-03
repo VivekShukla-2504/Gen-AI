@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import "../style/home.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate } from "react-router";
@@ -29,22 +29,12 @@ const Home = () => {
 
     // Dynamic loading status messages
     useEffect(() => {
-        let interval;
-        if (loading) {
-            setLoadingStep(0);
-            const steps = [
-                "Extracting candidate resume & credentials...",
-                "Analyzing job description requirements...",
-                "Matching skills & identifying technical gaps...",
-                "Formulating FAANG-level questions & model answers...",
-                "Compiling your 5-day personalized preparation roadmap..."
-            ];
-            let current = 0;
-            interval = setInterval(() => {
-                current = (current + 1) % steps.length;
-                setLoadingStep(current);
-            }, 2500);
-        }
+        if (!loading) return;
+
+        const interval = setInterval(() => {
+            setLoadingStep((prev) => (prev + 1) % 5);
+        }, 2500);
+
         return () => clearInterval(interval);
     }, [loading]);
 
@@ -83,6 +73,7 @@ const Home = () => {
     /* ---------------- GENERATE REPORT ---------------- */
     const handleGenerateReport = async () => {
         setError(null);
+        setLoadingStep(0);
 
         // Client-side validations
         if (!jobDescription.trim()) {

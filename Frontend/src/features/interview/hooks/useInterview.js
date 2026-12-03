@@ -5,8 +5,8 @@ import {
     generateResumePdf
 } from "../services/interview.api";
 
-import { useContext, useEffect, useState } from "react";
-import { InterviewContext } from "../interview.context";
+import { useCallback, useContext, useEffect, useState } from "react";
+import { InterviewContext } from "../interviewContext";
 import { useParams } from "react-router";
 
 export const useInterview = () => {
@@ -51,7 +51,7 @@ export const useInterview = () => {
     };
 
     /* ---------------- GET BY ID ---------------- */
-    const getReportById = async (id) => {
+    const getReportById = useCallback(async (id) => {
         setLoading(true);
         setError(null);
 
@@ -68,10 +68,10 @@ export const useInterview = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [setLoading, setReport]);
 
     /* ---------------- GET ALL ---------------- */
-    const getReports = async () => {
+    const getReports = useCallback(async () => {
         setLoading(true);
         setError(null);
 
@@ -88,7 +88,7 @@ export const useInterview = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [setLoading, setReports]);
 
     /* ---------------- PDF ---------------- */
     const getResumePdf = async (interviewReportId) => {
@@ -131,12 +131,24 @@ export const useInterview = () => {
 
     /* ---------------- AUTO LOAD ---------------- */
     useEffect(() => {
-        if (interviewId) {
-            getReportById(interviewId);
-        } else {
-            getReports();
-        }
-    }, [interviewId]);
+        let isMounted = true;
+
+        const syncReports = async () => {
+            await Promise.resolve();
+            if (!isMounted) return;
+            if (interviewId) {
+                await getReportById(interviewId);
+            } else {
+                await getReports();
+            }
+        };
+
+        syncReports();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [interviewId, getReportById, getReports]);
 
     return {
         loading,

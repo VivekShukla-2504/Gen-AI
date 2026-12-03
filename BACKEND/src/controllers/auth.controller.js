@@ -118,6 +118,12 @@ async function loginUserController(req, res) {
             });
         }
 
+        if (!user.password) {
+            return res.status(400).json({
+                message: "This account uses Google Sign-In. Please continue with Google or reset your password."
+            });
+        }
+
         const isPasswordValid = await bcrypt.compare(
             password,
             user.password

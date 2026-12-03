@@ -1,7 +1,6 @@
 import { useNavigate, Link, useLocation } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import ThemeToggle from "../../theme/ThemeToggle";
-import React from "react";
 
 const Navbar = () => {
     const navigate = useNavigate();
