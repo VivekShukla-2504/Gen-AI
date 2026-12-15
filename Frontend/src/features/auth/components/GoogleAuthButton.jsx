@@ -2,24 +2,77 @@ import { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useNavigate } from "react-router";
 
+const SAVED_ACCOUNTS_KEY = "prepai-google-accounts";
+
+const readSavedAccounts = () => {
+    try {
+        const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
+const buildGooglePayload = (cleanEmail, displayName) => ({
+    email: cleanEmail,
+    name: displayName,
+    googleId: `google_${cleanEmail.replace(/[^a-zA-Z0-9]/g, "")}`,
+    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanEmail}`
+});
+
 const GoogleAuthButton = ({ label = "Continue with Google" }) => {
     const { handleGoogleAuth, loading } = useAuth();
     const navigate = useNavigate();
     const [showModal, setShowModal] = useState(false);
     const [googleEmail, setGoogleEmail] = useState("");
     const [googleName, setGoogleName] = useState("");
+    const [savedAccounts, setSavedAccounts] = useState(readSavedAccounts);
     const [error, setError] = useState(null);
+
+    const openModal = () => {
+        setError(null);
+        setGoogleEmail("");
+        setGoogleName("");
+        setSavedAccounts(readSavedAccounts());
+        setShowModal(true);
+    };
+
+    const persistAccount = (email, name) => {
+        const cleanEmail = email.trim().toLowerCase();
+        const displayName = name?.trim() || cleanEmail.split("@")[0];
+        const next = [
+            { email: cleanEmail, name: displayName },
+            ...savedAccounts.filter((acc) => acc.email !== cleanEmail)
+        ].slice(0, 5);
+        setSavedAccounts(next);
+        try {
+            localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
+        } catch {
+            // ignore storage errors
+        }
+    };
+
+    const removeSavedAccount = (emailToRemove) => {
+        const next = savedAccounts.filter((acc) => acc.email !== emailToRemove);
+        setSavedAccounts(next);
+        try {
+            localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next));
+        } catch {
+            // ignore storage errors
+        }
+    };
 
     const handleQuickGoogleSignIn = async (email, name) => {
         setError(null);
-        const res = await handleGoogleAuth({
-            email,
-            name: name || email.split("@")[0],
-            googleId: `google_${email.replace(/[^a-zA-Z0-9]/g, "")}_${Date.now()}`,
-            avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${email}`
-        });
+        const cleanEmail = email.trim().toLowerCase();
+        const displayName = name?.trim() || cleanEmail.split("@")[0];
+        const res = await handleGoogleAuth(buildGooglePayload(cleanEmail, displayName));
 
         if (res?.success) {
+            persistAccount(cleanEmail, displayName);
+            setGoogleEmail("");
+            setGoogleName("");
             setShowModal(false);
             navigate("/");
         } else {
@@ -33,7 +86,7 @@ const GoogleAuthButton = ({ label = "Continue with Google" }) => {
             setError("Please enter your Google email");
             return;
         }
-        handleQuickGoogleSignIn(googleEmail.trim(), googleName.trim());
+        handleQuickGoogleSignIn(googleEmail, googleName);
     };
 
     return (
@@ -41,7 +94,7 @@ const GoogleAuthButton = ({ label = "Continue with Google" }) => {
             <button
                 type="button"
                 className="google-btn"
-                onClick={() => setShowModal(true)}
+                onClick={openModal}
                 disabled={loading}
             >
                 <svg width="18" height="18" viewBox="0 0 24 24">
@@ -118,63 +171,104 @@ const GoogleAuthButton = ({ label = "Continue with Google" }) => {
                             </div>
                         )}
 
-                        {/* Quick 1-Click Select Accounts */}
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "1.25rem" }}>
-                            <button
-                                type="button"
-                                onClick={() => handleQuickGoogleSignIn("vivek25tech@gmail.com", "Vivek Shukla")}
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: "0.75rem",
-                                    background: "rgba(255, 255, 255, 0.04)",
-                                    border: "1px solid rgba(255, 255, 255, 0.08)",
-                                    borderRadius: "0.6rem",
-                                    padding: "0.6rem 0.8rem",
-                                    color: "#f8fafc",
-                                    cursor: "pointer",
-                                    textAlign: "left",
-                                    transition: "all 0.15s"
-                                }}
-                            >
+                        {/* Saved Browser Accounts (if any) */}
+                        {savedAccounts.length > 0 && (
+                            <>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "1rem" }}>
+                                    {savedAccounts.map((acc) => (
+                                        <div
+                                            key={acc.email}
+                                            style={{
+                                                display: "flex",
+                                                alignItems: "center",
+                                                gap: "0.5rem",
+                                                background: "rgba(255, 255, 255, 0.04)",
+                                                border: "1px solid rgba(255, 255, 255, 0.08)",
+                                                borderRadius: "0.6rem",
+                                                padding: "0.5rem 0.7rem"
+                                            }}
+                                        >
+                                            <button
+                                                type="button"
+                                                disabled={loading}
+                                                onClick={() => handleQuickGoogleSignIn(acc.email, acc.name)}
+                                                style={{
+                                                    flex: 1,
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    gap: "0.75rem",
+                                                    background: "transparent",
+                                                    border: "none",
+                                                    color: "#f8fafc",
+                                                    cursor: "pointer",
+                                                    textAlign: "left",
+                                                    padding: 0
+                                                }}
+                                            >
+                                                <div style={{
+                                                    width: 32,
+                                                    height: 32,
+                                                    borderRadius: "50%",
+                                                    background: "#3b82f6",
+                                                    color: "#fff",
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    justifyContent: "center",
+                                                    fontWeight: 700,
+                                                    fontSize: "0.85rem",
+                                                    flexShrink: 0
+                                                }}>
+                                                    {(acc.name || acc.email)[0].toUpperCase()}
+                                                </div>
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{ fontSize: "0.85rem", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                                        {acc.name}
+                                                    </div>
+                                                    <div style={{ fontSize: "0.75rem", color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                                        {acc.email}
+                                                    </div>
+                                                </div>
+                                                <span style={{ fontSize: "0.75rem", color: "#ec4899", fontWeight: 600 }}>1-Click</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                title="Remove account"
+                                                onClick={() => removeSavedAccount(acc.email)}
+                                                style={{
+                                                    background: "transparent",
+                                                    border: "none",
+                                                    color: "#64748b",
+                                                    fontSize: "0.95rem",
+                                                    cursor: "pointer",
+                                                    padding: "0.2rem 0.35rem"
+                                                }}
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+
                                 <div style={{
-                                    width: 32,
-                                    height: 32,
-                                    borderRadius: "50%",
-                                    background: "#3b82f6",
-                                    color: "#fff",
                                     display: "flex",
                                     alignItems: "center",
-                                    justifyContent: "center",
-                                    fontWeight: 700,
-                                    fontSize: "0.85rem"
+                                    textAlign: "center",
+                                    color: "#64748b",
+                                    fontSize: "0.75rem",
+                                    marginBottom: "1rem"
                                 }}>
-                                    V
+                                    <div style={{ flex: 1, borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}></div>
+                                    <span style={{ padding: "0 0.5rem" }}>or use another Google account</span>
+                                    <div style={{ flex: 1, borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}></div>
                                 </div>
-                                <div style={{ flex: 1 }}>
-                                    <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>Vivek Shukla</div>
-                                    <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>vivek25tech@gmail.com</div>
-                                </div>
-                                <span style={{ fontSize: "0.75rem", color: "#ec4899", fontWeight: 600 }}>1-Click</span>
-                            </button>
-                        </div>
+                            </>
+                        )}
 
-                        <div style={{
-                            display: "flex",
-                            alignItems: "center",
-                            textAlign: "center",
-                            color: "#64748b",
-                            fontSize: "0.75rem",
-                            marginBottom: "1rem"
-                        }}>
-                            <div style={{ flex: 1, borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}></div>
-                            <span style={{ padding: "0 0.5rem" }}>or enter other Google account</span>
-                            <div style={{ flex: 1, borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}></div>
-                        </div>
-
-                        <form onSubmit={handleCustomSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+                        <form onSubmit={handleCustomSubmit} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
                             <input
                                 type="text"
+                                name="google-display-name"
+                                autoComplete="off"
                                 placeholder="Your Name (Optional)"
                                 value={googleName}
                                 onChange={(e) => setGoogleName(e.target.value)}
@@ -190,7 +284,9 @@ const GoogleAuthButton = ({ label = "Continue with Google" }) => {
                             />
                             <input
                                 type="email"
-                                placeholder="name@gmail.com"
+                                name="google-account-email"
+                                autoComplete="off"
+                                placeholder="you@gmail.com"
                                 value={googleEmail}
                                 onChange={(e) => setGoogleEmail(e.target.value)}
                                 required
